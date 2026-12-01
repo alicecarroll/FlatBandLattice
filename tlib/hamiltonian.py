@@ -192,6 +192,7 @@ class Model:
             return H_bdg[1]
         
         return H_B
+<<<<<<< HEAD
 
     def get_projectedH0(self, P, V0=0, dnx=0, dny=0):
         lparams = self.prep_lat_params()
@@ -207,6 +208,8 @@ class Model:
         return H0
 
 
+=======
+>>>>>>> 9fb7587 (tlib files)
     
     def get_sc_params(self, nk=41, g=5e-7, HF=True, Nmax=300, Nmin=10, alpha=0.3):
         """Get selfconsistent pairing strength delta, 
