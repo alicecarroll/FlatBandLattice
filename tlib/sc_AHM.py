@@ -72,7 +72,7 @@ def hatree(u,v,ubar,vbar,evals,T=0.0):
         return el 
 
 @njit(parallel=True)
-def eigen_Hred(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta, karr, dmy= (0,0)):
+def eigen_Hred(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta, karr, dmy= (0,0)):
     '''
     Calculate all eigenvalues and eigenvectors of Hkin, Hreduced and their derivatives
     return as matrices respectively 
@@ -87,7 +87,7 @@ def eigen_Hred(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, n
         for j in range(l):
             kx = karr[j]
 
-            Hred = hamiltonian_opti.HBdG(H.copy(), kx, ky, dmy[0], dmy[1], s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta)[1]
+            Hred = hamiltonian_opti.HBdG(H.copy(), kx, ky, dmy[0], dmy[1], s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta)[1]
             evals, evec = np.linalg.eigh(Hred)
 
             eval_arr[i*l+j] = evals.copy()
@@ -96,7 +96,7 @@ def eigen_Hred(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, n
     return eval_arr, evec_arr
 
 @njit
-def get_mean_fields(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta, karr, HF=True):
+def get_mean_fields(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta, karr, HF=True):
     
     nk = np.shape(karr)[0]
 
@@ -113,7 +113,7 @@ def get_mean_fields(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T,
     vbar = np.zeros((n,n), dtype=complex128)
     ubar = np.zeros((n,n), dtype=complex128)
 
-    eval_arr, evec_arr = eigen_Hred(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta, 
+    eval_arr, evec_arr = eigen_Hred(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta, 
                           karr, (0,0))
     
     for iy in range(nk):
@@ -148,7 +148,7 @@ def get_mean_fields(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T,
     return deltas,nsarr
 
 @njit
-def self_consistency_loop(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta, 
+def self_consistency_loop(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta, 
                           karr, g=1e-6, HF=True, Nmax=100, Nmin=10, alpha=0.3):
     
     dnx=0
@@ -191,7 +191,7 @@ def self_consistency_loop(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, 
         save_ns[:,c+2]=narr
         save_mus[:,c+2]=muarr
 
-        Vals = get_mean_fields(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, work_ns, work_mu, work_delta, karr, HF)
+        Vals = get_mean_fields(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, work_ns, work_mu, work_delta, karr, HF)
 
         delarro = delarr.copy()
         narro = narr.copy()
@@ -230,7 +230,7 @@ def self_consistency_loop(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, 
             
             en=0.0+0j
             H0[:]=0.0+0j
-            #H = hamiltonian_opti.HBdG(H0, 0.0,0.0, dnx, dny, s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, narro, muarro, delarro)[1]
+            #H = hamiltonian_opti.HBdG(H0, 0.0,0.0, dnx, dny, s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, narro, muarro, delarro)[1]
             #print(H)
             for i in range(n):
                 en += -muarro[i]-0.5*U[0]*narro[i]#H[i,i]
