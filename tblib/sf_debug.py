@@ -42,7 +42,7 @@ def fermidirac(E,T,o=0):
     return nE
 
 @njit(parallel=True)
-def eigen_Hred(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta, karr, dmy= (0,0)):
+def eigen_Hred(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta, karr, dmy= (0,0)):
     '''
     Calculate all eigenvalues and eigenvectors of Hkin, Hreduced and their derivatives
     return as matrices respectively 
@@ -57,7 +57,7 @@ def eigen_Hred(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, n
         for j in range(l):
             kx = karr[j]
 
-            Hred = hamiltonian_opti.HBdG(H.copy(), kx, ky, dmy[0], dmy[1], s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta)[1]
+            Hred = hamiltonian_opti.HBdG(H.copy(), kx, ky, dmy[0], dmy[1], s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta)[1]
             evals, evec = np.linalg.eigh(Hred)
 
             eval_arr[i*l+j] = evals.copy()
@@ -67,7 +67,7 @@ def eigen_Hred(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, n
 
 
 @njit
-def SFW(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta, 
+def SFW(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta, 
                           karr, dmy= (1,0), dny=(1,0)):
     
     nk = len(karr)
@@ -90,7 +90,7 @@ def SFW(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, 
     nE = np.zeros(2*n, dtype=complex128)
     dnE = np.zeros(2*n, dtype=complex128)
 
-    eval_arr, evec_arr = eigen_Hred(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta, 
+    eval_arr, evec_arr = eigen_Hred(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta, 
                           karr, (0,0))
 
     summe = 0.0+0.0j
@@ -101,8 +101,8 @@ def SFW(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, 
         for xj in range(nk):
             kx = karr[xj]
 
-            Hdmy[:] = hamiltonian_opti.H_kin(H.copy(), kx, ky, dmy[0], dmy[1], s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t)
-            Hdny[:] = hamiltonian_opti.H_kin(H.copy(), kx, ky, dny[0], dny[1], s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t)
+            Hdmy[:] = hamiltonian_opti.H_kin(H.copy(), kx, ky, dmy[0], dmy[1], s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t)
+            Hdny[:] = hamiltonian_opti.H_kin(H.copy(), kx, ky, dny[0], dny[1], s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t)
 
             evals[:] = eval_arr[counter]
             Evec[:] = evec_arr[counter]
@@ -161,11 +161,11 @@ def SFW(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, 
     return summe/nk**2, term_array
 
 @njit
-def detSFW(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta, 
+def detSFW(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta, 
                           karr):
-    xx = SFW(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta, 
+    xx = SFW(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta, 
                           karr, dmy= (1,0), dny=(1,0))[0]
-    xy = SFW(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta, 
+    xy = SFW(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta, 
                           karr, dmy= (1,0), dny=(0,1))[0]
    
     ten = np.array([[xx,xy],[xy,xx]], dtype=complex128)
@@ -173,7 +173,7 @@ def detSFW(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, m
     return ten, np.sqrt(xx*xx-xy*xy)
 
 @njit
-def SFWconv(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta, 
+def SFWconv(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta, 
                           karr, dmy= (1,0), dny=(1,0)):
     
     nk = len(karr)
@@ -189,7 +189,7 @@ def SFWconv(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, 
     nE = np.zeros(2*n, dtype=complex128)
     dnE = np.zeros(2*n, dtype=complex128)
 
-    eval_arr, evec_arr = eigen_Hred(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta, 
+    eval_arr, evec_arr = eigen_Hred(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta, 
                           karr, (0,0))
 
     term_array = np.zeros((nk**2, 3,int((n)**2)), dtype=complex128)
@@ -205,12 +205,12 @@ def SFWconv(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, 
         for xj in range(nk):
             kx = karr[xj]
 
-            dH_my = hamiltonian_opti.H_kin(H.copy(), kx, ky, dmy[0], dmy[1], s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t)
-            dH_ny = hamiltonian_opti.H_kin(H.copy(), kx, ky, dny[0], dny[1], s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t)
+            dH_my = hamiltonian_opti.H_kin(H.copy(), kx, ky, dmy[0], dmy[1], s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t)
+            dH_ny = hamiltonian_opti.H_kin(H.copy(), kx, ky, dny[0], dny[1], s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t)
 
-            Hkin = hamiltonian_opti.H_kin(H.copy(), kx, ky, 0, 0, s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t)
+            Hkin = hamiltonian_opti.H_kin(H.copy(), kx, ky, 0, 0, s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t)
             H_up = Hkin[:n,:n].copy()
-            H_down = hamiltonian_opti.H_kin(H.copy(), kx, ky, 0, 0, s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t)[n:,n:]#Hkin[n:,n:].copy()
+            H_down = hamiltonian_opti.H_kin(H.copy(), kx, ky, 0, 0, s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t)[n:,n:]#Hkin[n:,n:].copy()
             
             evals[:] = eval_arr[counter]
             Evec[:] = evec_arr[counter]
@@ -279,7 +279,7 @@ def SFWconv(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, 
     return summe, term_array
 
 @njit
-def SFW_complete(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta, 
+def SFW_complete(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta, 
                           karr, dmy= (1,0), dny=(1,0)):
     
     nk = len(karr)
@@ -303,7 +303,7 @@ def SFW_complete(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U,
     nE = np.zeros(2*n, dtype=complex128)
     dnE = np.zeros(2*n, dtype=complex128)
 
-    eval_arr, evec_arr = eigen_Hred(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta, 
+    eval_arr, evec_arr = eigen_Hred(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta, 
                           karr, (0,0))
 
     sfw_tot = 0.0+0.0j
@@ -315,11 +315,11 @@ def SFW_complete(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U,
         for xj in range(nk):
             kx = karr[xj]
 
-            Hdmy[:] = hamiltonian_opti.H_kin(H.copy(), kx, ky, dmy[0], dmy[1], s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t)
-            Hdny[:] = hamiltonian_opti.H_kin(H.copy(), kx, ky, dny[0], dny[1], s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t)
+            Hdmy[:] = hamiltonian_opti.H_kin(H.copy(), kx, ky, dmy[0], dmy[1], s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t)
+            Hdny[:] = hamiltonian_opti.H_kin(H.copy(), kx, ky, dny[0], dny[1], s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t)
 
-            H_up = hamiltonian_opti.H_kin(H.copy(), kx, ky, 0, 0, s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t)[:n,:n]
-            H_down = -hamiltonian_opti.H_kin(H.copy(), kx, ky, 0, 0, s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t)[n:,n:]
+            H_up = hamiltonian_opti.H_kin(H.copy(), kx, ky, 0, 0, s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t)[:n,:n]
+            H_down = -hamiltonian_opti.H_kin(H.copy(), kx, ky, 0, 0, s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t)[n:,n:]
 
             evals[:] = eval_arr[counter]
             Evec[:] = evec_arr[counter]
@@ -406,9 +406,9 @@ def SFW_complete(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U,
     return sfw_tot, sfw_conv, sfw_geom
 
 @njit
-def det_SFWs(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta, karr):
-    xx_tot, xx_conv, xx_geom = SFW_complete(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta, karr, dmy= (1,0), dny=(1,0))
-    xy_tot, xy_conv, xy_geom = SFW_complete(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, n, N, t, nu, T, U, ns, mu, delta, karr, dmy= (1,0), dny=(0,1))
+def det_SFWs(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta, karr):
+    xx_tot, xx_conv, xx_geom = SFW_complete(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta, karr, dmy= (1,0), dny=(1,0))
+    xy_tot, xy_conv, xy_geom = SFW_complete(s_idx, n_idx, sx, sy, nx, ny, R_ptr, R_flat, A_flat, n, N, t, nu, T, U, ns, mu, delta, karr, dmy= (1,0), dny=(0,1))
     
     ten_tot = np.array([[xx_tot,xy_tot],[xy_tot,xx_tot]])
     ten_conv = np.array([[xx_conv,xy_conv],[xy_conv,xx_conv]])
